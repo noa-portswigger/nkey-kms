@@ -18,6 +18,12 @@ This tool provides KMS-backed alternatives to `nk` commands from the [nats-io/nk
 
 This approach leverages AWS KMS's security controls, including IAM-based access control, CloudTrail audit logging, and FIPS 140-2 validated HSMs for key material protection.
 
+## ⚠️ Cost Warning
+
+**AWS KMS keys cost approximately $1 per key per month**, regardless of usage. Keys created for testing will continue to incur charges until explicitly scheduled for deletion (with a mandatory 7-30 day waiting period).
+
+**Important:** Delete test keys promptly to avoid unnecessary costs. Each key generated with this tool creates a billable KMS key resource.
+
 ## Features
 
 - 🔐 **Reduced Exfiltration Risk**: Private keys stored in KMS HSMs without export API
@@ -173,7 +179,7 @@ nk -verify myfile.txt -pubin pubkey.txt -sigfile signature.txt
 
 1. **Message Size**: KMS limits Ed25519 raw signing to 4096 bytes. Messages larger than this cannot be signed while maintaining nkeys compatibility.
 2. **Performance**: Each signing operation requires a network call to AWS KMS, adding latency compared to local signing.
-3. **Cost**: AWS KMS charges per API call (CreateKey, Sign, GetPublicKey, etc.)
+3. **Cost**: AWS KMS charges ~$1/month per key plus per API call charges (CreateKey, Sign, GetPublicKey, etc.). Delete unused keys promptly to avoid ongoing charges.
 4. **Network Dependency**: Signing requires connectivity to AWS KMS endpoints.
 
 ## License
