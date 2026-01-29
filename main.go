@@ -1,5 +1,5 @@
-// Copyright 2026 nkeys-kms
-// A tool for managing nkeys backed by AWS KMS
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 nkeys-kms contributors
 
 package main
 
