@@ -115,61 +115,6 @@ XYZ123ABC456...
 
 The signature is output in base64 RawURL encoding (same format as `nk -sign`).
 
-## Output
-
-The tool outputs two pieces of information:
-
-1. **Public Key** - The nkey-formatted public key (can be shared publicly)
-2. **KMS Key ID** - The ID of the KMS key (needed for signing operations)
-
-Example output:
-```
-UABC123DEF456GHI789JKL012MNO345PQR678STU901VWX234YZA567BCD890
-KMS Key ID: 12345678-1234-1234-1234-123456789012
-```
-
-## Comparison with `nk`
-
-| Operation | `nk` (Local Keys) | `nkeys-kms` (KMS-backed) |
-|-----------|-------------------|---------------------------|
-| **Key Generation** | `nk -gen user`<br/>Outputs seed with private key | `nkeys-kms -gen user`<br/>Outputs public key + KMS Key ID |
-| **Key Storage** | Local file (SUABC...seed) | AWS KMS HSM (no export API) |
-| **Signing** | `nk -sign file -inkey seed`<br/>Uses local private key | `nkeys-kms -sign file -keyid <id>`<br/>Delegates to KMS |
-| **Key Protection** | Filesystem permissions | KMS IAM policies + HSM |
-| **Verification** | `nk -verify` works | `nk -verify` works (same format) |
-| **Message Size** | No limit | ≤ 4096 bytes (KMS limit) |
-
-## Architecture
-
-```
-┌─────────────────────────────────┐
-│      AWS KMS                     │
-│  ┌────────────────────────────┐ │
-│  │  Ed25519 Private Key       │ │  ◄── No export API available
-│  │  (in HSM)                  │ │
-│  └────────────────────────────┘ │
-│              │                   │
-│              │ Sign API          │
-│              ▼                   │
-│  ┌────────────────────────────┐ │
-│  │  Ed25519 Public Key        │ │  ◄── Retrieved during creation
-│  │  (DER encoded)             │ │
-│  └────────────────────────────┘ │
-└─────────────────────────────────┘
-                │
-                │ Encoded as nkey
-                ▼
-        UA2IOIKDLOM...
-```
-
-This provides:
-- ✅ Reduced key exfiltration risk - KMS provides no API to export private keys
-- ✅ Full Ed25519 compatibility with nkeys ecosystem
-- ✅ Standard nkey public key format
-- ✅ KMS security controls (CloudTrail audit logs, IAM access control, key policies)
-- ⚠️  Signing requires KMS API call (network latency)
-- ⚠️  Message size limited to 4096 bytes (KMS restriction for Ed25519 compatibility)
-
 ## Signing and Verification
 
 ### Signing with KMS
@@ -216,15 +161,6 @@ Or using the original `nk` tool:
 nk -verify myfile.txt -pubin pubkey.txt -sigfile signature.txt
 ```
 
-## Security Considerations
-
-1. **Key Generation**: Ed25519 keys are generated within AWS KMS HSMs
-2. **Key Export**: AWS KMS provides no API to export private key material, reducing exfiltration risk
-3. **Access Control**: AWS IAM policies and KMS key policies control who can perform signing operations
-4. **Audit Trail**: All KMS API calls are logged to AWS CloudTrail for security monitoring
-5. **Compliance**: KMS uses FIPS 140-2 validated HSMs (Level 2 overall, Level 3 in some regions)
-6. **Threat Model**: This approach mitigates risks from compromised application hosts but does not protect against AWS account compromise or malicious IAM principals with signing permissions
-
 ## Prerequisites
 
 - Go 1.21 or later
@@ -233,46 +169,12 @@ nk -verify myfile.txt -pubin pubkey.txt -sigfile signature.txt
   - For key generation: `kms:CreateKey`, `kms:GetPublicKey`, `kms:CreateAlias` (optional)
   - For signing: `kms:Sign`
 
-## AWS KMS Key Spec
-
-This tool uses the `ECC_NIST_EDWARDS25519` key spec, which provides:
-- Ed25519 elliptic curve (Curve25519)
-- 128-bit security level
-- Fast signature generation and verification
-- Native compatibility with nkeys ecosystem
-
 ## Limitations
 
 1. **Message Size**: KMS limits Ed25519 raw signing to 4096 bytes. Messages larger than this cannot be signed while maintaining nkeys compatibility.
 2. **Performance**: Each signing operation requires a network call to AWS KMS, adding latency compared to local signing.
 3. **Cost**: AWS KMS charges per API call (CreateKey, Sign, GetPublicKey, etc.)
 4. **Network Dependency**: Signing requires connectivity to AWS KMS endpoints.
-
-## When to Use This Tool
-
-**Use nkeys-kms when:**
-- ✅ Your threat model includes compromised application hosts
-- ✅ Compliance requirements mandate centralized key management
-- ✅ You need centralized audit trails of signing operations
-- ✅ You're signing small messages (≤ 4096 bytes)
-- ✅ Your security policy requires HSM-backed keys
-
-**Use regular nk when:**
-- ✅ You need to sign messages larger than 4096 bytes
-- ✅ Low latency is critical for your use case
-- ✅ You're working in offline/air-gapped environments
-- ✅ Filesystem-level key protection is sufficient for your threat model
-- ✅ You want to minimize AWS service dependencies
-
-## Future Enhancements
-
-Potential future features:
-- ✅ ~~Sign operations using KMS-backed keys~~ (implemented)
-- Verify signatures using the public key
-- Extract public key from KMS key ID
-- List and manage KMS-backed nkeys
-- Integration with NATS for authentication
-- Automatic key rotation support
 
 ## License
 
